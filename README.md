@@ -1,5 +1,19 @@
 # mini-code-reminder-automation
 
+## Project layout
+
+- `main.py`: command-line entry point.
+- `whatsapp.py`: message formatting and the Python-to-Node bridge.
+- `dashboard/`: Python package containing authentication, the browser client,
+  lesson helpers, and HTML selectors.
+- `node_sender/`: JavaScript sender, connection handling, send history logic,
+  and JavaScript tests.
+- `tests/`: Python tests.
+
+Run commands from the project root. `package.json`, `package-lock.json`, and
+`requirements.txt` stay here, alongside `.env` and `groups.json`. WhatsApp
+sessions and send history remain in `.whatsapp/`.
+
 ## Setup
 
 Run these commands from this directory:

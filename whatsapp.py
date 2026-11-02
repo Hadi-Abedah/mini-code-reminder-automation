@@ -81,7 +81,7 @@ def send_messages(messages):
     if not node:
         raise RuntimeError("Node.js is missing; install it or set NODE_BINARY")
     try:
-        subprocess.run([node, str(ROOT / "whatsapp/sender.mjs")],
+        subprocess.run([node, str(ROOT / "node_sender/sender.mjs")],
                        input=json.dumps(messages), text=True, check=True, cwd=ROOT,
                        timeout=120 + 45 * len(messages))
     except subprocess.CalledProcessError as exc:

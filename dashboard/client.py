@@ -7,9 +7,9 @@ from typing import Self
 
 from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_playwright
 
-from auth import login
-from helpers import Lesson
-from selectors import INACTIVE_LESSON_DOT, MOBILE_DAY_CARD, MOBILE_LESSON_CARD
+from .auth import login
+from .helpers import Lesson
+from .selectors import INACTIVE_LESSON_DOT, MOBILE_DAY_CARD, MOBILE_LESSON_CARD
 
 
 class HubSpotDashboardClient:

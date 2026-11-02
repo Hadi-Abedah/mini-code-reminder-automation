@@ -5,7 +5,7 @@ from contextlib import redirect_stdout
 from datetime import date
 from io import StringIO
 
-from client import HubSpotDashboardClient
+from dashboard.client import HubSpotDashboardClient
 
 
 class InactiveLessonTests(unittest.TestCase):

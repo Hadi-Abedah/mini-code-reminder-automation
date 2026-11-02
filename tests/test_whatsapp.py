@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from helpers import Lesson
+from dashboard.helpers import Lesson
 from whatsapp import build_messages, lesson_today, load_groups, send_messages, send_lock
 
 

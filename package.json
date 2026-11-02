@@ -5,8 +5,8 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "pair": "flock -n .whatsapp.lock node whatsapp/sender.mjs --pair",
-    "test": "node --test whatsapp/*.test.mjs"
+    "pair": "flock -n .whatsapp.lock node node_sender/sender.mjs --pair",
+    "test": "node --test node_sender/*.test.mjs"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "7.0.0-rc14",

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from client import HubSpotDashboardClient
+from dashboard.client import HubSpotDashboardClient
 from whatsapp import ROOT, build_messages, lesson_today, load_groups, send_lock, send_messages
 
 load_dotenv(Path(__file__).with_name(".env"))

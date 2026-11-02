@@ -2,7 +2,7 @@
 
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError
 
-from selectors import EMAIL_INPUT, LOGIN_BUTTON, LOGIN_ERROR, PASSWORD_INPUT
+from .selectors import EMAIL_INPUT, LOGIN_BUTTON, LOGIN_ERROR, PASSWORD_INPUT
 
 
 def login(page: Page, base_url: str, email: str, password: str) -> None:
