@@ -5,11 +5,11 @@ from datetime import date
 from types import TracebackType
 from typing import Self
 
-from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, Playwright, TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 from .auth import login
 from .helpers import Lesson
-from .selectors import INACTIVE_LESSON_DOT, MOBILE_DAY_CARD, MOBILE_LESSON_CARD
+from .selectors import CURRENT_JOIN_LINK, INACTIVE_LESSON_DOT, MOBILE_DAY_CARD, MOBILE_LESSON_CARD
 
 
 class HubSpotDashboardClient:
@@ -43,6 +43,22 @@ class HubSpotDashboardClient:
         if self.page is None:
             raise RuntimeError("Client is not started; use it as a context manager")
         login(self.page, self.base_url, self.email, self.password)
+
+    def get_current_join_url(self, *, timeout_ms: int = 15_000) -> str | None:
+        """Read the visible banner link on the authenticated page without clicking.
+
+        Allow the dashboard to load and reveal the link after authentication.
+        Returns None if it stays absent/hidden until the timeout or has an empty href.
+        """
+        if self.page is None:
+            raise RuntimeError("Client is not started; use it as a context manager")
+        link = self.page.locator(CURRENT_JOIN_LINK)
+        try:
+            link.wait_for(state="visible", timeout=timeout_ms)
+        except PlaywrightTimeoutError:
+            return None
+        href = link.get_attribute("href")
+        return href if href and href.strip() else None
 
     def get_todays_lessons(self, today: date | None = None) -> list[Lesson]:
         """Return active lessons in today's weekday column."""

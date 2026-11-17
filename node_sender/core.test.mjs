@@ -3,7 +3,36 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { dispatch, loadLedger, validateMessages } from './core.mjs';
+import { dispatch, loadLedger, sendLink, validateLinkMessages, validateMessages } from './core.mjs';
+
+test('link payload needs only a group ID and nonempty text', () => {
+  const message = { groupId: '123-456@g.us', text: 'https://example.com/join?a=1&b=2' };
+  assert.deepEqual(validateLinkMessages([message]), [message]);
+  for (const payload of [null, [], [message, message], [null],
+    [{ ...message, groupId: '123@s.whatsapp.net' }],
+    [{ ...message, text: '' }], [{ ...message, text: '   ' }],
+    [{ ...message, text: null }]]) {
+    assert.throws(() => validateLinkMessages(payload));
+  }
+});
+
+test('links send unchanged on every invocation without a ledger', async () => {
+  const message = { groupId: '123@g.us', text: 'https://example.com/join?a=1&b=2' };
+  const calls = [];
+  const send = async (...args) => { calls.push(args); return { key: { id: 'sent' } }; };
+  await sendLink(message, { send });
+  await sendLink(message, { send });
+  assert.deepEqual(calls, [
+    [message.groupId, { text: message.text }],
+    [message.groupId, { text: message.text }],
+  ]);
+});
+
+test('link sending propagates failure and requires a message ID', async () => {
+  const message = { groupId: '123@g.us', text: 'https://example.com/join' };
+  await assert.rejects(sendLink(message, { send: async () => { throw new Error('offline'); } }), /offline/);
+  await assert.rejects(sendLink(message, { send: async () => ({}) }), /No message ID/);
+});
 
 const sample = { date: '2026-09-27', name: 'lesson', time: '8pm', groupId: '123@g.us', text: 'Reminder' };
 

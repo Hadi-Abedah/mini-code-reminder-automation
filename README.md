@@ -14,6 +14,45 @@ Run commands from the project root. `package.json`, `package-lock.json`, and
 `requirements.txt` stay here, alongside `.env` and `groups.json`. WhatsApp
 sessions and send history remain in `.whatsapp/`.
 
+## Scheduled class links
+
+Preview today's future jobs without saving jobs or sending messages:
+
+```bash
+.venv/bin/python -m scheduling.discovery
+```
+
+Run the persistent scheduler from the project root:
+
+```bash
+.venv/bin/python -m scheduling.scheduler
+```
+
+It uses UTC and creates `data/scheduler.sqlite` on startup, relative to the
+project directory. The database is ignored by Git. Run only one scheduler
+process against this file. Press Ctrl+C to stop it. Starting the scheduler enables
+automatic link sending. It discovers today's active lessons at startup and at
+midnight in `LESSON_TIMEZONE` (default `Asia/Damascus`). It maps lesson names using
+`groups.json`, converts source times to UTC, and registers one-time jobs two
+minutes before class. The OS timezone and Dutch message-display timezone do not
+affect these firing times.
+
+Unmapped lessons and firing times already in the past are skipped. Repeated
+discovery replaces matching jobs and removes obsolete lesson jobs after a
+successful scrape and parse. Changes during the day are picked up on the next
+discovery, including a scheduler restart. Discovery itself stays in memory;
+only the lesson jobs and their group-ID arguments are persisted. Missed link
+jobs have a one-second grace period, so an outage does not trigger a backlog of
+late links. Discovery failures are logged; there are no automatic discovery
+retries before the next daily run or restart. Lessons just after midnight whose
+reminder time falls on the previous day are outside this today-only workflow.
+
+`scheduling.jobs.send_lesson_link(group_id)` loads dashboard credentials
+from the project's `.env`, authenticates headlessly, reads the current banner
+URL, closes the browser, and sends the URL alone to the supplied WhatsApp group.
+A missing URL or browser timeout fails the job without sending; no retries are
+configured yet.
+
 ## Setup
 
 Run these commands from this directory:
@@ -126,6 +165,13 @@ running concurrently. Invoke sending through Python, not the internal Node entry
 point directly.
 
 ### Scheduling with cron
+
+For a plain class-link message, Python callers can use
+`whatsapp.send_links(group_id, url)`. It acquires the shared send lock and uses
+the Node sender's `--send-link` mode. This mode requires one group ID and
+nonempty text, sends the URL unchanged, and does not read or update reminder
+history. Each invocation sends again. It uses the existing linked session,
+connection timeout, and cleanup handling.
 
 Cron can invoke the program directly using absolute paths:
 

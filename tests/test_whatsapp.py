@@ -8,10 +8,35 @@ from pathlib import Path
 from unittest.mock import patch
 
 from dashboard.helpers import Lesson
-from whatsapp import build_messages, lesson_today, load_groups, send_messages, send_lock
+from whatsapp import build_messages, lesson_today, load_groups, send_links, send_messages, send_lock
 
 
 class RoutingTests(unittest.TestCase):
+    def test_link_bridge_passes_plain_url_and_holds_lock(self):
+        url = 'https://example.com/join?a=1&b=2'
+        with tempfile.TemporaryDirectory() as directory, patch('whatsapp.ROOT', Path(directory)), \
+             patch.dict(os.environ, {'NODE_BINARY': 'node'}):
+            def check_call(command, **kwargs):
+                self.assertEqual(command[-1], '--send-link')
+                self.assertEqual(json.loads(kwargs['input']), [{'groupId': '123@g.us', 'text': url}])
+                with self.assertRaisesRegex(RuntimeError, 'Another WhatsApp'):
+                    with send_lock():
+                        self.fail('Link sending did not hold the lock')
+            with patch('whatsapp.subprocess.run', side_effect=check_call) as run:
+                send_links('123@g.us', url)
+                run.assert_called_once()
+            with send_lock():
+                pass
+
+    def test_link_bridge_releases_lock_after_sender_failure(self):
+        with tempfile.TemporaryDirectory() as directory, patch('whatsapp.ROOT', Path(directory)), \
+             patch.dict(os.environ, {'NODE_BINARY': 'node'}), \
+             patch('whatsapp.subprocess.run', side_effect=subprocess.CalledProcessError(1, 'node')):
+            with self.assertRaises(SystemExit):
+                send_links('123@g.us', 'https://example.com/join')
+            with send_lock():
+                pass
+
     def setUp(self):
         patcher = patch.dict(os.environ, {"LESSON_TIMEZONE": "Asia/Damascus"})
         patcher.start()

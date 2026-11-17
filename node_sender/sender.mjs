@@ -4,28 +4,32 @@ import qrcode from 'qrcode-terminal';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dispatch, loadLedger, messageKey, validateMessages } from './core.mjs';
+import { dispatch, loadLedger, messageKey, sendLink, validateLinkMessages, validateMessages } from './core.mjs';
 import { PAIRING_REQUIRED, hasLinkedSession, trackAuthWrites, waitForConnection } from './connection.mjs';
 
 process.umask(0o077);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const stateDirectory = path.join(root, '.whatsapp');
 const pairing = process.argv.includes('--pair');
+const linkMode = process.argv.includes('--send-link');
 const logger = pino({ level: 'silent' });
 let connection;
 let authWrites;
 
 async function main() {
+  if (pairing && linkMode) throw new Error('--pair and --send-link cannot be combined');
   let messages = [];
   let ledger;
   if (!pairing) {
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
-    messages = validateMessages(JSON.parse(input));
-    ledger = await loadLedger(path.join(stateDirectory, 'sent.json'));
-    if (!messages.some(m => !ledger.has(messageKey(m)))) {
-      console.log('No new messages to send');
-      return;
+    messages = (linkMode ? validateLinkMessages : validateMessages)(JSON.parse(input));
+    if (!linkMode) {
+      ledger = await loadLedger(path.join(stateDirectory, 'sent.json'));
+      if (!messages.some(m => !ledger.has(messageKey(m)))) {
+        console.log('No new messages to send');
+        return;
+      }
     }
   }
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
@@ -47,9 +51,15 @@ async function main() {
     console.log('WhatsApp linked. Session saved locally.');
     return;
   }
+  const send = (jid, content) => withTimeout(connection.socket.sendMessage(jid, content), 30000);
+  if (linkMode) {
+    await sendLink(messages[0], { send });
+    console.log('Link sent');
+    return;
+  }
   const results = await dispatch(messages, {
     ledger,
-    send: (jid, content) => withTimeout(connection.socket.sendMessage(jid, content), 30000),
+    send,
   });
   console.log(JSON.stringify(results));
   if (results.failed) process.exitCode = 1;

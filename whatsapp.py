@@ -72,7 +72,21 @@ def send_lock():
         yield
 
 
-def send_messages(messages):
+def send_links(group_id: str, url: str) -> None:
+    """Send the URL as plain text, without reminder history or deduplication."""
+    with send_lock():
+        send_messages([{"groupId": group_id, "text": url}], mode="link")
+
+
+def send_messages(messages, *, mode="reminder"):
+    """ Send the messages to the Baileys sender via Node.js. 
+        the mode can be "reminder" (default) or "link". In "link" mode. 
+        reminder is the default mode where a message with timedate and lesson name will be sent
+        link will be invoked from a job runner to send the lesson link, group id comes from the job storage in the DB.
+    
+    """
+    if mode not in {"reminder", "link"}:
+        raise ValueError("Unknown sending mode")
     if not messages:
         print("No mapped lessons to send", flush=True)
         return
@@ -80,8 +94,11 @@ def send_messages(messages):
     node = os.environ.get("NODE_BINARY") or (str(local_node) if local_node.exists() else shutil.which("node"))
     if not node:
         raise RuntimeError("Node.js is missing; install it or set NODE_BINARY")
+    command = [node, str(ROOT / "node_sender/sender.mjs")]
+    if mode == "link":
+        command.append("--send-link")
     try:
-        subprocess.run([node, str(ROOT / "node_sender/sender.mjs")],
+        subprocess.run(command,
                        input=json.dumps(messages), text=True, check=True, cwd=ROOT,
                        timeout=120 + 45 * len(messages))
     except subprocess.CalledProcessError as exc:

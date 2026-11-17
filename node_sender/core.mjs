@@ -1,6 +1,25 @@
 import { mkdir, open, readFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 
+export function validateLinkMessages(messages) {
+  if (!Array.isArray(messages) || messages.length !== 1) {
+    throw new Error('Expected exactly one link message');
+  }
+  const message = messages[0];
+  if (!message || typeof message.groupId !== 'string' ||
+      !/^\d+(?:-\d+)?@g\.us$/.test(message.groupId) ||
+      typeof message.text !== 'string' || !message.text.trim()) {
+    throw new Error('Invalid link payload: expected a group ID and nonempty text');
+  }
+  return messages;
+}
+
+export async function sendLink(message, { send }) {
+  const response = await send(message.groupId, { text: message.text });
+  if (!response?.key?.id) throw new Error('No message ID returned');
+  return response;
+}
+
 export function validateMessages(messages) {
   if (!Array.isArray(messages)) throw new Error('Expected a JSON array of messages');
   for (const m of messages) {

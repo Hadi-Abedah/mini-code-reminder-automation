@@ -8,3 +8,4 @@ node_modules/
 .whatsapp/
 .whatsapp.lock
 groups.json
+data/scheduler.sqlite*
