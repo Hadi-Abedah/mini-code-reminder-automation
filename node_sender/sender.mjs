@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, fetchLatestWaWebVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import { mkdir } from 'node:fs/promises';
@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const stateDirectory = path.join(root, '.whatsapp');
 const pairing = process.argv.includes('--pair');
 const linkMode = process.argv.includes('--send-link');
-const logger = pino({ level: 'silent' });
+const logger = pino({ level: process.env.WA_LOG_LEVEL || 'silent' });
 let connection;
 let authWrites;
 
@@ -36,8 +36,15 @@ async function main() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(stateDirectory, 'auth'));
   authWrites = trackAuthWrites(state, saveCreds);
   if (!pairing && !hasLinkedSession(state.creds)) throw new Error(PAIRING_REQUIRED);
+  const { version, isLatest, error } = await fetchLatestWaWebVersion({
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!isLatest) {
+    throw new Error(`WhatsApp version lookup failed: ${error?.message ?? 'unknown error'}`);
+  }
+  console.log('Using WhatsApp Web version:', version.join('.'));
   connection = await waitForConnection({
-    makeSocket: () => makeWASocket({ auth: state, logger, markOnlineOnConnect: false,
+    makeSocket: () => makeWASocket({ version, auth: state, logger, markOnlineOnConnect: false,
                                     syncFullHistory: false, connectTimeoutMs: 45000,
                                     defaultQueryTimeoutMs: 30000 }),
     saveCreds: authWrites.saveCreds, pairing,
